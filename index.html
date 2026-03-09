@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookMe | Service Booking System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-50 font-sans text-slate-900">
+
+    <nav class="bg-white border-b px-6 py-4 flex justify-between items-center sticky top-0 z-50">
+        <div class="flex items-center gap-2 font-bold text-xl text-indigo-600">
+            <i data-lucide="calendar-check"></i> BookMe
+        </div>
+        <button onclick="toggleView()" id="viewToggle" class="text-sm font-medium bg-slate-100 px-4 py-2 rounded-full hover:bg-slate-200 transition">
+            Admin Dashboard
+        </button>
+    </nav>
+
+    <div class="max-w-4xl mx-auto p-6">
+        
+        <div id="user-view" class="space-y-8">
+            <header class="text-center py-6">
+                <h1 class="text-3xl font-extrabold tracking-tight">Book an Appointment</h1>
+                <p class="text-slate-500">Quick, easy, and confirmed instantly.</p>
+            </header>
+
+            <div id="step1" class="bg-white p-6 rounded-2xl shadow-sm border">
+                <h2 class="text-lg font-bold mb-4">1. Select Service</h2>
+                <div class="grid gap-3" id="service-list">
+                    </div>
+            </div>
+
+            <div id="step2" class="hidden bg-white p-6 rounded-2xl shadow-sm border">
+                <h2 class="text-lg font-bold mb-4">2. Choose Date & Time</h2>
+                <input type="date" id="booking-date" onchange="updateSlots()" class="w-full p-3 border rounded-xl mb-6">
+                <div id="slots-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                    </div>
+            </div>
+
+            <div id="step3" class="hidden bg-white p-6 rounded-2xl shadow-sm border">
+                <h2 class="text-lg font-bold mb-4">3. Your Information</h2>
+                <div class="space-y-4">
+                    <input type="text" id="cust-name" placeholder="Full Name" class="w-full p-3 border rounded-xl">
+                    <input type="email" id="cust-email" placeholder="Email Address" class="w-full p-3 border rounded-xl">
+                    <button onclick="confirmBooking()" class="w-full bg-indigo-600 text-white font-bold py-4 rounded-xl hover:bg-indigo-700 transition">
+                        Confirm Booking
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="admin-view" class="hidden space-y-8">
+            <header class="flex justify-between items-center">
+                <h1 class="text-2xl font-bold">Admin Management</h1>
+                <span class="bg-green-100 text-green-700 text-xs px-2 py-1 rounded">Live System</span>
+            </header>
+
+            <div class="grid md:grid-cols-3 gap-6">
+                <div class="bg-white p-4 rounded-xl border">
+                    <p class="text-slate-500 text-sm">Total Bookings</p>
+                    <p class="text-2xl font-bold" id="stat-total">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border">
+                    <p class="text-slate-500 text-sm">Services</p>
+                    <p class="text-2xl font-bold" id="stat-services">2</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border">
+                    <p class="text-slate-500 text-sm">Active Today</p>
+                    <p class="text-2xl font-bold">4</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border overflow-hidden">
+                <div class="p-4 border-b bg-slate-50 font-bold">Recent Bookings</div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="text-xs text-slate-400 uppercase bg-slate-50">
+                            <tr>
+                                <th class="px-6 py-3">Customer</th>
+                                <th class="px-6 py-3">Service</th>
+                                <th class="px-6 py-3">Time</th>
+                                <th class="px-6 py-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-bookings-list" class="divide-y">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA & STATE ---
+        let currentView = 'user';
+        let services = [
+            { id: 1, name: 'Standard Haircut', duration: 30, price: 25 },
+            { id: 2, name: 'VIP Consultation', duration: 60, price: 50 },
+            { id: 3, name: 'Equipment Repair', duration: 90, price: 80 }
+        ];
+        let bookings = [];
+        let selectedService = null;
+        let selectedSlot = null;
+
+        // --- CORE LOGIC ---
+
+        function init() {
+            renderServices();
+            lucide.createIcons();
+        }
+
+        function toggleView() {
+            currentView = currentView === 'user' ? 'admin' : 'user';
+            document.getElementById('user-view').classList.toggle('hidden');
+            document.getElementById('admin-view').classList.toggle('hidden');
+            document.getElementById('viewToggle').innerText = currentView === 'user' ? 'Admin Dashboard' : 'Back to Site';
+            if(currentView === 'admin') renderAdmin();
+        }
+
+        function renderServices() {
+            const container = document.getElementById('service-list');
+            container.innerHTML = services.map(s => `
+                <button onclick="selectService(${s.id})" class="flex justify-between items-center p-4 border-2 rounded-xl hover:border-indigo-500 transition text-left group">
+                    <div>
+                        <div class="font-bold group-hover:text-indigo-600">${s.name}</div>
+                        <div class="text-sm text-slate-500">${s.duration} minutes</div>
+                    </div>
+                    <div class="font-bold text-indigo-600">$${s.price}</div>
+                </button>
+            `).join('');
+        }
+
+        function selectService(id) {
+            selectedService = services.find(s => s.id === id);
+            document.getElementById('step2').classList.remove('hidden');
+            window.scrollTo({ top: document.getElementById('step2').offsetTop - 100, behavior: 'smooth' });
+            updateSlots();
+        }
+
+        // AUTO SLOT GENERATOR
+        function updateSlots() {
+            const grid = document.getElementById('slots-grid');
+            const date = document.getElementById('booking-date').value;
+            if(!date) return;
+
+            let slots = [];
+            let start = 9; // 9 AM
+            let end = 17;  // 5 PM
+            
+            // Logic: Create slots based on service duration
+            let currentTime = start * 60;
+            while (currentTime + selectedService.duration <= end * 60) {
+                let hours = Math.floor(currentTime / 60);
+                let mins = currentTime % 60;
+                let timeString = `${hours}:${mins === 0 ? '00' : mins}`;
+                
+                // Check if already booked
+                const isBooked = bookings.some(b => b.date === date && b.time === timeString);
+                
+                slots.push(`
+                    <button onclick="selectSlot('${timeString}')" class="${isBooked ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white'} p-3 rounded-lg font-medium transition" ${isBooked ? 'disabled' : ''}>
+                        ${timeString}
+                    </button>
+                `);
+                currentTime += selectedService.duration;
+            }
+            grid.innerHTML = slots.join('');
+        }
+
+        function selectSlot(time) {
+            selectedSlot = time;
+            document.getElementById('step3').classList.remove('hidden');
+            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        }
+
+        function confirmBooking() {
+            const name = document.getElementById('cust-name').value;
+            const email = document.getElementById('cust-email').value;
+
+            if(!name || !email) return alert("Please fill details");
+
+            const newBooking = {
+                id: Date.now(),
+                name,
+                email,
+                service: selectedService.name,
+                date: document.getElementById('booking-date').value,
+                time: selectedSlot,
+                status: 'Confirmed'
+            };
+
+            bookings.push(newBooking);
+            alert(`Success! Email confirmation sent to ${email}`);
+            
+            // Reset Flow
+            location.reload(); 
+        }
+
+        function renderAdmin() {
+            const list = document.getElementById('admin-bookings-list');
+            document.getElementById('stat-total').innerText = bookings.length;
+            
+            if(bookings.length === 0) {
+                list.innerHTML = `<tr><td colspan="4" class="p-10 text-center text-slate-400">No bookings found yet.</td></tr>`;
+                return;
+            }
+
+            list.innerHTML = bookings.map(b => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-6 py-4 font-medium">${b.name}</td>
+                    <td class="px-6 py-4 text-slate-600">${b.service}</td>
+                    <td class="px-6 py-4">${b.date} <span class="text-xs bg-slate-200 px-1 rounded">${b.time}</span></td>
+                    <td class="px-6 py-4"><span class="text-green-600 bg-green-50 px-2 py-1 rounded-full text-xs font-bold">${b.status}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        init();
+    </script>
+</body>
+</html>
